@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Speed Challenge – Say It On Beat!</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Arial Black', 'Arial Bold', Arial, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #f0ece3;
+      background-image:
+        repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(0,0,0,0.012) 40px, rgba(0,0,0,0.012) 41px),
+        repeating-linear-gradient(90deg, transparent, transparent 60px, rgba(0,0,0,0.008) 60px, rgba(0,0,0,0.008) 61px),
+        radial-gradient(ellipse at 20% 30%, rgba(200,195,185,0.35) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 70%, rgba(210,205,195,0.3) 0%, transparent 55%),
+        linear-gradient(135deg, #e8e3d8 0%, #f5f2ec 30%, #ede8df 60%, #f2efe8 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    /* ===== CORNER DECORATIONS ===== */
+    .deco { position: fixed; pointer-events: none; z-index: 5; user-select: none; }
+    .deco-tl { top: 4px; left: 4px; width: clamp(50px,8vw,90px); }
+    .deco-bl { bottom: 52px; left: 4px; width: clamp(45px,7vw,80px); }
+    .deco-br { bottom: 52px; right: 4px; width: clamp(45px,7vw,80px); }
+    .deco-ml { top: 50%; left: 4px; transform: translateY(-50%); width: clamp(55px,8vw,95px); }
+    .deco-mr { top: 50%; right: 4px; transform: translateY(-50%); width: clamp(55px,8vw,95px); }
+
+    /* ===== HEADER ===== */
+    .header {
+      width: 100%;
+      padding: clamp(4px,1vh,10px) clamp(80px,14vw,160px) 0;
+      flex-shrink: 0;
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .title-sc {
+      font-size: clamp(1.6rem, 5.5vw, 3.8rem);
+      font-weight: 900;
+      font-style: italic;
+      color: #1a1aaa;
+      -webkit-text-stroke: clamp(1px, 0.4vw, 3px) #f5c800;
+      text-shadow: 2px 2px 0 #f5c800, -1px -1px 0 #f5c800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+    .score-box {
+      position: absolute;
+      right: clamp(80px,14vw,160px);
+      top: clamp(4px,1vh,10px);
+      background: #111;
+      border: 3px solid #555;
+      border-radius: 6px;
+      padding: 4px 8px;
+      text-align: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+    }
+    .score-label {
+      font-size: clamp(0.45rem, 1.1vw, 0.7rem);
+      font-weight: 900;
+      color: #aaa;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      display: block;
+    }
+    .score-num {
+      font-size: clamp(1.2rem, 3.5vw, 2.4rem);
+      font-weight: 900;
+      color: #ff2200;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 2px;
+      line-height: 1;
+      min-width: clamp(50px, 8vw, 90px);
+      display: block;
+      text-align: center;
+    }
+
+    /* ===== SPEED BAR ===== */
+    .speed-row {
+      width: 100%;
+      padding: clamp(3px,0.6vh,8px) clamp(80px,14vw,160px) 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .speed-label {
+      font-size: clamp(0.5rem, 1.2vw, 0.75rem);
+      font-weight: 900;
+      color: #333;
+      text-transform: uppercase;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .speed-bar { display: flex; gap: 3px; flex: 1; }
+    .speed-cell {
+      flex: 1;
+      height: clamp(14px, 2.5vh, 22px);
+      border: 2px solid #999;
+      border-radius: 2px;
+      background: transparent;
+      transition: background 0.15s;
+    }
+    .speed-cell.filled-green  { background: #22cc22; border-color: #22cc22; }
+    .speed-cell.filled-yellow { background: #ddcc00; border-color: #ddcc00; }
+    .speed-cell.filled-orange { background: #ff8800; border-color: #ff8800; }
+    .speed-cell.filled-red    { background: #ee1111; border-color: #ee1111; }
+
+    /* ===== MAIN AREA ===== */
+    .main-area {
+      flex: 1;
+      width: 100%;
+      max-width: 900px;
+      padding: clamp(4px,1vh,12px) clamp(80px,14vw,160px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(6px,1.2vh,14px);
+      position: relative;
+    }
+
+    /* ===== TITLE SCREEN ===== */
+    #titleScreen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      text-align: center;
+    }
+    .title-big {
+      font-size: clamp(3rem, 11vw, 7rem);
+      font-weight: 900;
+      font-style: italic;
+      color: #1a1aaa;
+      -webkit-text-stroke: clamp(1px,0.4vw,3px) #f5c800;
+      text-shadow: 3px 3px 0 #f5c800;
+      line-height: 0.95;
+      animation: titlePop 0.5s cubic-bezier(.36,.07,.19,.97);
+    }
+    @keyframes titlePop {
+      0%   { transform: scale(0.4) rotate(-3deg); opacity: 0; }
+      80%  { transform: scale(1.06); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .title-sub { font-size: clamp(0.85rem, 2.2vw, 1.3rem); font-weight: 700; color: #555; }
+    .title-btns { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+    .btn-start {
+      background: #1a1aaa; color: #fff; border: none; border-radius: 50px;
+      padding: clamp(12px,2vh,18px) clamp(32px,6vw,60px);
+      font-size: clamp(1rem, 2.5vw, 1.5rem); font-weight: 900; cursor: pointer;
+      letter-spacing: 2px; text-transform: uppercase;
+      box-shadow: 0 5px 0 #0a0a6a, 0 8px 18px rgba(0,0,0,0.25);
+      transition: all 0.1s;
+    }
+    .btn-start:hover { transform: translateY(-2px); }
+    .btn-start:active { transform: translateY(3px); box-shadow: 0 2px 0 #0a0a6a; }
+    .btn-edit-title {
+      background: #f5c800; color: #111; border: none; border-radius: 50px;
+      padding: clamp(10px,1.5vh,14px) clamp(24px,4vw,40px);
+      font-size: clamp(0.85rem, 2vw, 1.1rem); font-weight: 900; cursor: pointer;
+      letter-spacing: 1px; text-transform: uppercase;
+      box-shadow: 0 4px 0 #c09800; transition: all 0.1s;
+    }
+    .btn-edit-title:hover { transform: translateY(-2px); }
+
+    /* ===== 4×2 CARD GRID ===== */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: clamp(6px, 1.2vw, 16px);
+      width: 100%;
+    }
+
+    /* BASE CARD — white bg, black border, black text */
+    .word-card {
+      background: #fff;
+      border: clamp(3px,0.5vw,6px) solid #111;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 4px;
+      user-select: none;
+      aspect-ratio: 1 / 0.85;
+    }
+    .card-word {
+      font-size: clamp(1.1rem, 3.5vw, 2.6rem);
+      font-weight: 900;
+      color: #111;          /* always black */
+      text-align: center;
+      line-height: 1;
+      letter-spacing: 0.5px;
+    }
+
+    /* BEAT FLASH — only the border turns bright green, text stays black */
+    .word-card.beat {
+      border-color: #00ee00;
+      box-shadow:
+        0 0 0 clamp(2px,0.4vw,5px) #00ee00,
+        0 0 24px rgba(0,238,0,0.75),
+        inset 0 0 10px rgba(0,238,0,0.08);
+      background: #fff;     /* keep white */
+    }
+    /* text stays black even on beat */
+    .word-card.beat .card-word { color: #111; }
+
+    /* ===== BOTTOM BAR ===== */
+    .bottom-bar {
+      width: 100%; display: flex; align-items: center; justify-content: center;
+      gap: 10px; padding: 6px 16px 8px; flex-shrink: 0; flex-wrap: wrap;
+    }
+    .ctrl-btn {
+      background: #1a1aaa; color: #fff; border: none; border-radius: 50px;
+      padding: 9px 22px; font-size: clamp(0.75rem, 1.8vw, 1rem); font-weight: 900;
+      cursor: pointer; text-transform: uppercase; box-shadow: 0 3px 0 #0a0a6a; transition: all 0.1s;
+    }
+    .ctrl-btn:hover { transform: translateY(-1px); }
+    .ctrl-btn:active { transform: translateY(2px); }
+    .ctrl-btn.yellow { background: #f5c800; color: #111; box-shadow: 0 3px 0 #c09800; }
+    .ctrl-btn.red    { background: #e02020; color: #fff; box-shadow: 0 3px 0 #a01010; }
+    .ctrl-btn.green  { background: #22aa22; color: #fff; box-shadow: 0 3px 0 #116611; }
+    .ctrl-btn.orange { background: #ff8800; color: #fff; box-shadow: 0 3px 0 #cc6600; }
+
+    /* ===== COMPLETE SCREEN ===== */
+    #completeScreen {
+      position: fixed; inset: 0;
+      background: rgba(232,228,219,0.97);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 90; gap: 16px; text-align: center; padding: 20px;
+    }
+    .complete-title {
+      font-size: clamp(2.5rem, 10vw, 6rem);
+      font-weight: 900; font-style: italic;
+      color: #1a1aaa;
+      -webkit-text-stroke: 2px #f5c800;
+      text-shadow: 3px 3px 0 #f5c800;
+    }
+    .complete-score { font-size: clamp(1.2rem, 4vw, 2.5rem); font-weight: 900; color: #333; }
+    .complete-btns { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+    .btn-again {
+      background: #1a1aaa; color: #fff; border: none; border-radius: 50px;
+      padding: 14px 44px; font-size: clamp(0.9rem, 2vw, 1.3rem); font-weight: 900;
+      cursor: pointer; text-transform: uppercase; box-shadow: 0 4px 0 #0a0a6a; transition: all 0.1s;
+    }
+    .btn-again:hover { transform: translateY(-2px); }
+    .btn-again2 {
+      background: #f5c800; color: #111; border: none; border-radius: 50px;
+      padding: 14px 44px; font-size: clamp(0.9rem, 2vw, 1.3rem); font-weight: 900;
+      cursor: pointer; text-transform: uppercase; box-shadow: 0 4px 0 #c09800; transition: all 0.1s;
+    }
+    .btn-again2:hover { transform: translateY(-2px); }
+
+    /* ===== EDIT MODAL ===== */
+    #editModal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+      z-index: 200; display: flex; align-items: center; justify-content: center;
+      padding: 16px; backdrop-filter: blur(4px);
+    }
+    .modal-box {
+      background: #fff; border: 4px solid #111; border-radius: 16px;
+      padding: 24px; width: 100%; max-width: 700px; max-height: 90vh;
+      overflow-y: auto; box-shadow: 8px 8px 0 rgba(0,0,0,0.2);
+    }
+    .modal-box h2 { font-size: 1.5rem; font-weight: 900; color: #1a1aaa; margin-bottom: 4px; }
+    .modal-desc { font-size: 0.82rem; color: #777; margin-bottom: 14px; }
+    .preset-section { margin-bottom: 16px; }
+    .preset-title { font-size: 0.72rem; font-weight: 700; color: #aaa; text-transform: uppercase; margin-bottom: 6px; }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .preset-chip {
+      background: #e8f0ff; border: 2px solid #1a1aaa; color: #1a1aaa;
+      border-radius: 20px; padding: 5px 14px; font-size: 0.8rem; font-weight: 700;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .preset-chip:hover { background: #1a1aaa; color: #fff; }
+    .words-section { margin-bottom: 16px; }
+    .words-title { font-size: 0.9rem; font-weight: 900; color: #333; margin-bottom: 10px; }
+    .words-hint { font-size: 0.75rem; color: #888; margin-bottom: 10px; }
+    .words-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+    .word-input-wrap { display: flex; flex-direction: column; gap: 3px; }
+    .word-input-wrap label { font-size: 0.65rem; font-weight: 700; color: #aaa; text-transform: uppercase; }
+    .word-input-wrap input {
+      border: 2px solid #ddd; border-radius: 8px; padding: 8px 10px;
+      font-size: 1rem; font-weight: 700; outline: none; font-family: inherit;
+      text-transform: none; transition: border-color 0.12s; width: 100%;
+    }
+    .word-input-wrap input:focus { border-color: #1a1aaa; }
+    .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+    .btn-save {
+      background: #1a1aaa; color: #fff; border: none; border-radius: 30px;
+      padding: 11px 30px; font-size: 0.95rem; font-weight: 900; cursor: pointer;
+      box-shadow: 0 3px 0 #0a0a6a; transition: all 0.1s;
+    }
+    .btn-save:hover { transform: translateY(-1px); }
+    .btn-cancel {
+      background: #eee; color: #666; border: 2px solid #ddd; border-radius: 30px;
+      padding: 11px 30px; font-size: 0.95rem; font-weight: 700; cursor: pointer;
+    }
+
+    @media (max-width: 500px) {
+      .main-area, .speed-row, .header { padding-left: 52px; padding-right: 52px; }
+      .score-box { right: 52px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- CORNER DECORATIONS -->
+<div class="deco deco-tl">
+  <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="30" cy="50" rx="18" ry="12" fill="#555" transform="rotate(-20,30,50)"/>
+    <polygon points="48,38 90,15 90,65 48,52" fill="#777"/>
+    <ellipse cx="90" cy="40" rx="8" ry="25" fill="#999" transform="rotate(-5,90,40)"/>
+    <rect x="22" y="55" width="8" height="18" rx="3" fill="#444" transform="rotate(10,26,64)"/>
+  </svg>
+</div>
+<div class="deco deco-bl">
+  <svg viewBox="0 0 80 100" xmlns="http://www.w3.org/2000/svg">
+    <rect x="28" y="5" width="24" height="58" rx="10" fill="#ee2222"/>
+    <circle cx="40" cy="88" r="12" fill="#ee2222"/>
+    <line x1="15" y1="10" x2="5" y2="2" stroke="#ff6666" stroke-width="3" stroke-linecap="round"/>
+    <line x1="10" y1="25" x2="0" y2="22" stroke="#ff6666" stroke-width="3" stroke-linecap="round"/>
+    <line x1="65" y1="10" x2="75" y2="2" stroke="#ff6666" stroke-width="3" stroke-linecap="round"/>
+    <line x1="70" y1="25" x2="80" y2="22" stroke="#ff6666" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+</div>
+<div class="deco deco-br">
+  <svg viewBox="0 0 80 100" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="40" cy="38" r="28" fill="#f5c800"/>
+    <rect x="28" y="62" width="24" height="8" rx="3" fill="#aaa"/>
+    <rect x="30" y="70" width="20" height="7" rx="3" fill="#888"/>
+    <rect x="32" y="77" width="16" height="6" rx="3" fill="#777"/>
+    <line x1="40" y1="5" x2="40" y2="0" stroke="#f5c800" stroke-width="4" stroke-linecap="round"/>
+    <line x1="15" y1="13" x2="10" y2="8" stroke="#f5c800" stroke-width="4" stroke-linecap="round"/>
+    <line x1="65" y1="13" x2="70" y2="8" stroke="#f5c800" stroke-width="4" stroke-linecap="round"/>
+    <line x1="7" y1="38" x2="2" y2="38" stroke="#f5c800" stroke-width="4" stroke-linecap="round"/>
+    <line x1="73" y1="38" x2="78" y2="38" stroke="#f5c800" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+</div>
+<div class="deco deco-ml" style="text-align:center;">
+  <svg viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="45" cy="45" r="42" fill="#f5c800" stroke="#111" stroke-width="3"/>
+    <text x="45" y="35" font-size="28" text-anchor="middle" font-weight="900">💪</text>
+    <text x="45" y="58" font-size="8" text-anchor="middle" font-weight="900" fill="#111">BANANA</text>
+    <text x="45" y="68" font-size="8" text-anchor="middle" font-weight="900" fill="#111">BICEPS</text>
+  </svg>
+</div>
+<div class="deco deco-mr" style="text-align:center;">
+  <svg viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="45" cy="45" r="42" fill="#f5c800" stroke="#111" stroke-width="3"/>
+    <text x="45" y="35" font-size="28" text-anchor="middle" font-weight="900">💪</text>
+    <text x="45" y="58" font-size="8" text-anchor="middle" font-weight="900" fill="#111">BANANA</text>
+    <text x="45" y="68" font-size="8" text-anchor="middle" font-weight="900" fill="#111">BICEPS</text>
+  </svg>
+</div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="title-sc">SPEED CHALLENGE</div>
+  <div class="score-box">
+    <span class="score-label">YOUR SCORE</span>
+    <span class="score-num" id="scoreNum">0</span>
+  </div>
+</div>
+
+<!-- SPEED BAR -->
+<div class="speed-row">
+  <div class="speed-label">YOUR<br>SPEED</div>
+  <div class="speed-bar" id="speedBar"></div>
+</div>
+
+<!-- MAIN AREA -->
+<div class="main-area">
+  <!-- TITLE SCREEN -->
+  <div id="titleScreen">
+    <div class="title-big">SAY IT<br>ON BEAT</div>
+    <div class="title-sub">When the card border glows green — SAY the word! 🟩</div>
+    <div class="title-btns">
+      <button class="btn-start" onclick="startGame()">▶ START</button>
+      <button class="btn-edit-title" onclick="openEdit()">✎ Edit Words</button>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="gameScreen" style="display:none;width:100%;">
+    <div class="card-grid" id="cardGrid"></div>
+  </div>
+</div>
+
+<!-- BOTTOM BAR -->
+<div class="bottom-bar">
+  <button class="ctrl-btn yellow" onclick="openEdit()">✎ Edit Words</button>
+  <button class="ctrl-btn orange" id="pauseBtn"   onclick="togglePause()" style="display:none;">⏸ Pause</button>
+  <button class="ctrl-btn green"  id="restartBtn" onclick="restartGame()" style="display:none;">↺ Restart</button>
+  <button class="ctrl-btn red"    id="stopBtn"    onclick="stopGame()"    style="display:none;">■ Stop</button>
+</div>
+
+<!-- COMPLETE SCREEN -->
+<div id="completeScreen" style="display:none;">
+  <div class="complete-title">GREAT JOB! 🎉</div>
+  <div class="complete-score" id="finalScore">Score: 0</div>
+  <div class="complete-btns">
+    <button class="btn-again" onclick="restartGame()">▶ Play Again</button>
+    <button class="btn-again2" onclick="openEdit()">✎ Edit Words</button>
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div id="editModal" style="display:none;" onclick="if(event.target===this)closeEdit()">
+  <div class="modal-box">
+    <h2>✎ Customize Words</h2>
+    <p class="modal-desc">Enter up to 10 words. They will be arranged across the 8 cards and change each round.</p>
+    <div class="preset-section">
+      <div class="preset-title">Quick Presets</div>
+      <div class="preset-row" id="presetRow"></div>
+    </div>
+    <div class="words-section">
+      <div class="words-title">Your Word List</div>
+      <div class="words-hint">Words are distributed across the 8 cards. Each round uses a different pattern.</div>
+      <div class="words-grid" id="wordsGrid"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeEdit()">Cancel</button>
+      <button class="btn-save" onclick="saveEdit()">✓ Save & Apply</button>
+    </div>
+  </div>
+</div>
+
+<audio id="bgm" src="bgm.mp3" preload="auto"></audio>
+
+<script>
+// ============================================================
+//  PRECISE 8-BEAT ROUNDS — extracted directly from VIDEO FRAMES
+//  26 rounds total, each with exactly 8 highlight timestamps
+//  Timestamps are when each card's green border appears in the video
+//  Card order: 0,1,2,3 = top row L→R; 4,5,6,7 = bottom row L→R
+//  NOTE: Rounds start at ~5.3s. Before that is intro music (no cards).
+// ============================================================
+const ROUNDS = [
+  [5.3, 5.6, 5.9, 6.2, 6.6, 6.9, 7.2, 7.5],
+  [10.5, 10.8, 11.1, 11.5, 11.8, 12.1, 12.4, 12.8],
+  [15.6, 15.9, 16.2, 16.6, 16.9, 17.2, 17.5, 17.8],
+  [20.6, 20.9, 21.2, 21.5, 21.8, 22.1, 22.4, 22.7],
+  [25.4, 25.7, 26.1, 26.4, 26.6, 27.0, 27.3, 27.5],
+  [30.2, 30.5, 30.7, 31.0, 31.3, 31.6, 31.9, 32.2],
+  [34.8, 35.0, 35.3, 35.6, 35.9, 36.2, 36.4, 36.7],
+  [39.3, 39.6, 39.9, 40.2, 40.4, 40.7, 41.0, 41.3],
+  [43.7, 44.0, 44.2, 44.5, 44.8, 45.0, 45.3, 45.6],
+  [47.9, 48.2, 48.4, 48.7, 49.0, 49.2, 49.5, 49.8],
+  [52.1, 52.3, 52.6, 52.8, 53.1, 53.3, 53.6, 53.9],
+  [56.1, 56.4, 56.6, 56.9, 57.1, 57.4, 57.6, 57.9],
+  [60.1, 60.3, 60.6, 60.8, 61.0, 61.3, 61.5, 61.8],
+  [63.9, 64.2, 64.4, 64.7, 64.9, 65.1, 65.4, 65.6],
+  [67.7, 68.0, 68.2, 68.4, 68.7, 68.9, 69.2, 69.4],
+  [71.4, 71.6, 71.9, 72.1, 72.3, 72.6, 72.8, 73.0],
+  [75.0, 75.2, 75.4, 75.7, 75.9, 76.1, 76.4, 76.6],
+  [78.4, 78.6, 78.8, 79.0, 79.2, 79.4, 79.6, 79.8],
+  [81.6, 81.9, 82.1, 82.3, 82.5, 82.7, 82.9, 83.1],
+  [84.8, 85.0, 85.1, 85.3, 85.5, 85.7, 85.9, 86.1],
+  [87.8, 88.0, 88.2, 88.3, 88.5, 88.7, 88.8, 89.0],
+  [90.6, 90.8, 91.0, 91.2, 91.3, 91.5, 91.7, 91.9],
+  [93.3, 93.5, 93.7, 93.8, 94.0, 94.2, 94.3, 94.5],
+  [95.9, 96.0, 96.2, 96.4, 96.5, 96.6, 96.8, 97.0],
+  [98.3, 98.5, 98.6, 98.8, 98.9, 99.1, 99.2, 99.4],
+  [100.6, 100.8, 100.9, 101.1, 101.2, 101.3, 101.5, 101.6],
+];
+
+// Pre-compute: for each beat, which round and card index
+// showAt = first beat of round - 1.5s (but never before 3.5s to avoid showing during intro)
+const ROUND_META = ROUNDS.map((beats, ri) => ({
+  showAt: Math.max(3.5, beats[0] - 1.5),
+  beats,
+  endAt: beats[7] + 0.7,
+}));
+
+// ============================================================
+//  WORD DATA
+// ============================================================
+let WORDS = ["one","two","three","four","five","six","seven","eight","nine","ten"];
+
+const PRESETS = {
+  "Numbers 1-10 🔢": ["one","two","three","four","five","six","seven","eight","nine","ten"],
+  "Colors 🎨": ["red","blue","green","yellow","pink","black","white","orange","purple","brown"],
+  "Animals 🐾": ["cat","dog","fish","bird","frog","bear","lion","duck","cow","pig"],
+  "Body Parts 💪": ["head","eyes","ears","nose","mouth","arms","hands","legs","feet","back"],
+  "Fruits 🍎": ["apple","mango","grape","lemon","peach","plum","pear","lime","kiwi","fig"],
+  "Actions ⚡": ["jump","run","spin","clap","snap","kick","wave","sit","stand","hop"],
+  "Phonics -AT 🐱": ["cat","bat","hat","mat","rat","sat","fat","pat","vat","flat"],
+  "Phonics -OG 🐸": ["dog","log","fog","hog","jog","bog","cog","frog","blog","smog"],
+  "Sight Words ⭐": ["the","and","is","it","in","on","at","to","do","go"],
+  "Days 📅": ["Mon","Tue","Wed","Thu","Fri","Sat","Sun","today","tmrw","yest"],
+};
+
+// ============================================================
+//  LAYOUT GENERATOR — 10 different patterns
+// ============================================================
+function generateLayout(roundIdx) {
+  const words = WORDS.filter(w => w.trim() !== '');
+  if (words.length === 0) return Array(8).fill("WORD");
+  const n = words.length;
+  const r = roundIdx;
+  const w = (i) => words[(r + i) % n];
+
+  const patterns = [
+    [w(0),w(0),w(1),w(1), w(0),w(0),w(1),w(1)],          // AABB AABB
+    [w(0),w(0),w(1),w(1), w(2),w(2),w(3),w(3)],           // AABB CCDD
+    [w(0),w(1),w(0),w(1), w(0),w(1),w(0),w(1)],           // ABAB ABAB
+    [w(0),w(0),w(0),w(0), w(1),w(1),w(1),w(1)],           // AAAA BBBB
+    [w(0),w(1),w(2),w(3), w(0),w(1),w(2),w(3)],           // ABCD ABCD
+    [w(0),w(1),w(2),w(3), w(4),w(5),w(6),w(7)],           // ABCD EFGH
+    [w(0),w(1),w(1),w(0), w(0),w(1),w(1),w(0)],           // ABBA ABBA
+    [w(0),w(0),w(1),w(1), w(1),w(1),w(0),w(0)],           // AABB BBAA
+    [w(0),w(1),w(2),w(3), w(3),w(2),w(1),w(0)],           // ABCD DCBA
+    [w(0),w(1),w(0),w(1), w(2),w(3),w(2),w(3)],           // ABAB CDCD
+  ];
+  return patterns[r % patterns.length];
+}
+
+// ============================================================
+//  GAME STATE
+// ============================================================
+let isPlaying  = false;
+let isPaused   = false;
+let rafId      = null;
+let score      = 0;
+let speedFilled = 0;
+let pausedAt   = 0;
+
+// Fired tracking — use flat array indexed by [roundIdx * 8 + beatIdx]
+let firedBeats  = null;   // Uint8Array(ROUNDS.length * 8)
+let shownRounds = null;   // Uint8Array(ROUNDS.length)
+let endedRounds = null;   // Uint8Array(ROUNDS.length)
+let currentRound = -1;
+
+let hlTimer = null;
+const SPEED_CELLS = 20;
+const bgm = document.getElementById('bgm');
+
+// ============================================================
+//  CARD GRID
+// ============================================================
+function buildGrid(roundIdx) {
+  const grid = document.getElementById('cardGrid');
+  grid.innerHTML = '';
+  const layout = generateLayout(roundIdx);
+  for (let i = 0; i < 8; i++) {
+    const card = document.createElement('div');
+    card.className = 'word-card';
+    card.id = 'card-' + i;
+    const wd = document.createElement('div');
+    wd.className = 'card-word';
+    wd.textContent = layout[i] || '';
+    card.appendChild(wd);
+    grid.appendChild(card);
+  }
+}
+
+function flashCard(cardIdx) {
+  // Remove beat class from all cards first
+  for (let i = 0; i < 8; i++) {
+    const c = document.getElementById('card-' + i);
+    if (c) c.classList.remove('beat');
+  }
+  const card = document.getElementById('card-' + cardIdx);
+  if (!card) return;
+  card.classList.add('beat');
+  clearTimeout(hlTimer);
+  hlTimer = setTimeout(() => {
+    if (card) card.classList.remove('beat');
+  }, 180);
+}
+
+// ============================================================
+//  SPEED BAR
+// ============================================================
+function buildSpeedBar() {
+  const bar = document.getElementById('speedBar');
+  bar.innerHTML = '';
+  for (let i = 0; i < SPEED_CELLS; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'speed-cell';
+    cell.id = 'sc-' + i;
+    bar.appendChild(cell);
+  }
+}
+function fillSpeedCell(idx) {
+  const cell = document.getElementById('sc-' + idx);
+  if (!cell) return;
+  let cls = 'filled-green';
+  if (idx >= 6  && idx < 10) cls = 'filled-yellow';
+  if (idx >= 10 && idx < 14) cls = 'filled-orange';
+  if (idx >= 14)              cls = 'filled-red';
+  cell.className = 'speed-cell ' + cls;
+}
+function resetSpeedBar() {
+  for (let i = 0; i < SPEED_CELLS; i++) {
+    const c = document.getElementById('sc-' + i);
+    if (c) c.className = 'speed-cell';
+  }
+  speedFilled = 0;
+}
+
+// ============================================================
+//  GAME LOOP — requestAnimationFrame, polls bgm.currentTime
+// ============================================================
+function gameLoop() {
+  if (!isPlaying || isPaused) return;
+  const t = bgm.currentTime;
+
+  for (let r = 0; r < ROUNDS.length; r++) {
+    const meta  = ROUND_META[r];
+    const beats = ROUNDS[r];
+
+    // Show cards
+    if (!shownRounds[r] && t >= meta.showAt) {
+      shownRounds[r] = 1;
+      currentRound = r;
+      buildGrid(r);
+      if (speedFilled < SPEED_CELLS) {
+        fillSpeedCell(speedFilled++);
+      }
+    }
+
+    // Fire each beat
+    if (shownRounds[r]) {
+      for (let b = 0; b < 8; b++) {
+        const idx = r * 8 + b;
+        if (firedBeats[idx]) continue;
+        const bt = beats[b];
+        // Fire window: from (bt - 0.05) to (bt + 0.30)
+        if (t >= bt - 0.05 && t <= bt + 0.30) {
+          firedBeats[idx] = 1;
+          if (currentRound === r) {
+            flashCard(b);
+            score += 5;
+            document.getElementById('scoreNum').textContent = score;
+          }
+        }
+      }
+    }
+
+    // Clear cards after round ends
+    if (!endedRounds[r] && t >= meta.endAt) {
+      endedRounds[r] = 1;
+      // Only clear if next round hasn't shown yet
+      if (r + 1 >= ROUNDS.length || !shownRounds[r + 1]) {
+        const grid = document.getElementById('cardGrid');
+        if (grid) grid.innerHTML = '';
+      }
+    }
+  }
+
+  if (t >= 102.5 || bgm.ended) {
+    showComplete();
+    return;
+  }
+
+  rafId = requestAnimationFrame(gameLoop);
+}
+
+// ============================================================
+//  CONTROLS
+// ============================================================
+function startGame() {
+  isPlaying  = true;
+  isPaused   = false;
+  pausedAt   = 0;
+  score      = 0;
+  currentRound = -1;
+
+  firedBeats  = new Uint8Array(ROUNDS.length * 8);
+  shownRounds = new Uint8Array(ROUNDS.length);
+  endedRounds = new Uint8Array(ROUNDS.length);
+
+  document.getElementById('scoreNum').textContent = '0';
+  document.getElementById('titleScreen').style.display = 'none';
+  document.getElementById('completeScreen').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'block';
+  document.getElementById('cardGrid').innerHTML = '';
+  document.getElementById('pauseBtn').style.display   = '';
+  document.getElementById('restartBtn').style.display = '';
+  document.getElementById('stopBtn').style.display    = '';
+  document.getElementById('pauseBtn').textContent = '⏸ Pause';
+  document.getElementById('pauseBtn').className = 'ctrl-btn orange';
+  resetSpeedBar();
+
+  bgm.currentTime = 0;
+  bgm.play().catch(() => {});
+
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(gameLoop);
+}
+
+function togglePause() {
+  if (!isPlaying) return;
+  if (!isPaused) {
+    isPaused = true;
+    pausedAt = bgm.currentTime;
+    bgm.pause();
+    if (rafId) cancelAnimationFrame(rafId);
+    document.getElementById('pauseBtn').textContent = '▶ Resume';
+    document.getElementById('pauseBtn').className = 'ctrl-btn green';
+  } else {
+    isPaused = false;
+    bgm.currentTime = pausedAt;
+    bgm.play().catch(() => {});
+    document.getElementById('pauseBtn').textContent = '⏸ Pause';
+    document.getElementById('pauseBtn').className = 'ctrl-btn orange';
+    rafId = requestAnimationFrame(gameLoop);
+  }
+}
+
+function restartGame() {
+  isPlaying = false;
+  isPaused  = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  bgm.pause();
+  bgm.currentTime = 0;
+  clearTimeout(hlTimer);
+  document.getElementById('completeScreen').style.display = 'none';
+  startGame();
+}
+
+function stopGame() {
+  isPlaying = false;
+  isPaused  = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  bgm.pause();
+  bgm.currentTime = 0;
+  clearTimeout(hlTimer);
+
+  document.getElementById('gameScreen').style.display  = 'none';
+  document.getElementById('titleScreen').style.display = 'flex';
+  document.getElementById('pauseBtn').style.display    = 'none';
+  document.getElementById('restartBtn').style.display  = 'none';
+  document.getElementById('stopBtn').style.display     = 'none';
+  resetSpeedBar();
+  document.getElementById('scoreNum').textContent = '0';
+}
+
+function showComplete() {
+  isPlaying = false;
+  isPaused  = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  bgm.pause();
+  clearTimeout(hlTimer);
+  document.getElementById('gameScreen').style.display   = 'none';
+  document.getElementById('completeScreen').style.display = 'flex';
+  document.getElementById('pauseBtn').style.display    = 'none';
+  document.getElementById('restartBtn').style.display  = 'none';
+  document.getElementById('stopBtn').style.display     = 'none';
+  document.getElementById('finalScore').textContent = 'Final Score: ' + score;
+}
+
+// ============================================================
+//  EDIT MODAL
+// ============================================================
+function openEdit() {
+  buildWordsGrid();
+  buildPresets();
+  document.getElementById('editModal').style.display = 'flex';
+}
+function closeEdit() {
+  document.getElementById('editModal').style.display = 'none';
+}
+function buildPresets() {
+  const row = document.getElementById('presetRow');
+  row.innerHTML = '';
+  Object.keys(PRESETS).forEach(name => {
+    const chip = document.createElement('button');
+    chip.className = 'preset-chip';
+    chip.textContent = name;
+    chip.onclick = () => { WORDS = [...PRESETS[name]]; buildWordsGrid(); };
+    row.appendChild(chip);
+  });
+}
+function buildWordsGrid() {
+  const grid = document.getElementById('wordsGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 10; i++) {
+    const wrap = document.createElement('div');
+    wrap.className = 'word-input-wrap';
+    wrap.innerHTML = `<label>Word ${i+1}</label>
+      <input type="text" id="wi-${i}" value="${WORDS[i]||''}" placeholder="(optional)">`;
+    grid.appendChild(wrap);
+  }
+}
+function saveEdit() {
+  const nw = [];
+  for (let i = 0; i < 10; i++) {
+    const el = document.getElementById('wi-' + i);
+    if (el && el.value.trim()) nw.push(el.value.trim());
+  }
+  if (nw.length > 0) WORDS = nw;
+  closeEdit();
+  if (isPlaying && currentRound >= 0) buildGrid(currentRound);
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+buildSpeedBar();
+</script>
+</body>
+</html>
